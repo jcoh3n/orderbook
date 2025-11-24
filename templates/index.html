@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orderbook Explorer</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+        :root {
+            --primary: #4361ee;
+            --secondary: #3f37c9;
+            --success: #4cc9f0;
+            --light: #f8f9fa;
+            --dark: #212529;
+            --gray: #6c757d;
+            --light-gray: #e9ecef;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f7fb;
+            color: #333;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            padding: 1rem 0;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .sidebar {
+            background: white;
+            border-right: 1px solid var(--light-gray);
+            height: 100vh;
+            position: fixed;
+            overflow-y: auto;
+            padding-top: 1rem;
+        }
+        
+        .main-content {
+            margin-left: 250px;
+            padding: 1rem;
+        }
+        
+        .card {
+            border: none;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            margin-bottom: 1.5rem;
+        }
+        
+        .filter-section {
+            background: white;
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        
+        .filter-title {
+            font-weight: 600;
+            color: var(--dark);
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+        }
+        
+        .filter-title i {
+            margin-right: 0.5rem;
+        }
+        
+        .btn-filter {
+            background: var(--light-gray);
+            border: 1px solid #dee2e6;
+            color: var(--gray);
+            border-radius: 20px;
+            padding: 0.25rem 0.75rem;
+            margin: 0.25rem;
+            font-size: 0.875rem;
+        }
+        
+        .btn-filter.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        
+        .data-table-container {
+            overflow-x: auto;
+        }
+        
+        .data-table th {
+            background-color: var(--light);
+            font-weight: 600;
+            color: var(--dark);
+        }
+        
+        .data-table td {
+            vertical-align: middle;
+        }
+        
+        .chart-container {
+            height: 300px;
+            margin: 1rem 0;
+        }
+        
+        .summary-card {
+            text-align: center;
+            padding: 1.5rem;
+        }
+        
+        .summary-number {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+        
+        .summary-label {
+            font-size: 0.875rem;
+            color: var(--gray);
+            margin-top: 0.25rem;
+        }
+        
+        .order-book {
+            display: flex;
+            height: 300px;
+        }
+        
+        .order-book-side {
+            flex: 1;
+            padding: 1rem;
+        }
+        
+        .bids {
+            background-color: rgba(46, 204, 113, 0.1);
+            border-right: 2px solid #2ecc71;
+        }
+        
+        .asks {
+            background-color: rgba(231, 76, 60, 0.1);
+            border-left: 2px solid #e74c3c;
+        }
+        
+        .order-level {
+            padding: 0.25rem 0.5rem;
+            margin: 0.25rem 0;
+            border-radius: 4px;
+        }
+        
+        .bid-level {
+            background-color: rgba(46, 204, 113, 0.2);
+            text-align: right;
+        }
+        
+        .ask-level {
+            background-color: rgba(231, 76, 60, 0.2);
+            text-align: left;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+        
+        .stat-card {
+            background: white;
+            border-radius: 8px;
+            padding: 1rem;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+        
+        .stat-label {
+            font-size: 0.875rem;
+            color: var(--gray);
+            margin-top: 0.25rem;
+        }
+        
+        .slider-container {
+            margin: 1rem 0;
+        }
+        
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+        
+        .dropdown-menu {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        @media (max-width: 992px) {
+            .sidebar {
+                position: static;
+                height: auto;
+                border-right: none;
+                border-bottom: 1px solid var(--light-gray);
+                margin-bottom: 1rem;
+                height: auto;
+            }
+            
+            .main-content {
+                margin-left: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <h1 class="mb-0"><i class="fas fa-chart-line me-2"></i>Orderbook Explorer</h1>
+            <p class="mb-0">Visualisez, filtrez et analysez vos données de manière intuitive</p>
+        </div>
+    </div>
+
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar - Filtres -->
+            <div class="col-lg-3 col-xl-2 sidebar">
+                <div class="filter-section">
+                    <div class="filter-title">
+                        <i class="fas fa-filter"></i>
+                        <span>Filtres</span>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Actif sous-jacent</label>
+                        <select id="underlying-filter" class="form-select">
+                            <option value="">Tous</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Stratégie</label>
+                        <select id="strategy-filter" class="form-select">
+                            <option value="">Tous</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Signature de stratégie</label>
+                        <select id="strategy-signature-filter" class="form-select">
+                            <option value="">Tous</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Trader</label>
+                        <select id="trader-filter" class="form-select">
+                            <option value="">Tous</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Firm</label>
+                        <select id="firm-filter" class="form-select">
+                            <option value="">Tous</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3 slider-container">
+                        <div class="slider-label">
+                            <span>Prix min</span>
+                            <span id="min-price-value">0</span>
+                        </div>
+                        <input type="range" class="form-range" id="min-price-slider" min="0" max="10000" value="0">
+                    </div>
+                    
+                    <div class="mb-3 slider-container">
+                        <div class="slider-label">
+                            <span>Prix max</span>
+                            <span id="max-price-value">10000</span>
+                        </div>
+                        <input type="range" class="form-range" id="max-price-slider" min="0" max="10000" value="10000">
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <button id="apply-filters" class="btn btn-primary">
+                            <i class="fas fa-sync-alt me-1"></i>Appliquer
+                        </button>
+                        <button id="reset-filters" class="btn btn-outline-secondary">
+                            <i class="fas fa-times me-1"></i>Réinitialiser
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="filter-section">
+                    <div class="filter-title">
+                        <i class="fas fa-sort-amount-down me-2"></i>
+                        <span>Tri</span>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Trier par</label>
+                        <select id="sort-by" class="form-select">
+                            <option value="timestamp">Date/Heure</option>
+                            <option value="ref_price">Prix de référence</option>
+                            <option value="bid">Bid</option>
+                            <option value="ask">Ask</option>
+                            <option value="underlying_ticker">Actif</option>
+                            <option value="trader_last_name">Trader</option>
+                            <option value="strategy">Stratégie</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="sort-order">
+                        <label class="form-check-label" for="sort-order">Ordre descendant</label>
+                    </div>
+                </div>
+                
+                <div class="filter-section">
+                    <div class="filter-title">
+                        <i class="fas fa-chart-bar me-2"></i>
+                        <span>Visualisation</span>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Type</label>
+                        <select id="view-type" class="form-select">
+                            <option value="table">Tableau</option>
+                            <option value="chart">Graphique</option>
+                            <option value="heatmap">Heatmap</option>
+                            <option value="orderbook">Order Book</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Main Content -->
+            <div class="col-lg-9 col-xl-10 main-content">
+                <!-- Stats Cards -->
+                <div class="stats-grid mb-4">
+                    <div class="stat-card">
+                        <div class="stat-value" id="total-orders">0</div>
+                        <div class="stat-label">Ordres totaux</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="filtered-orders">0</div>
+                        <div class="stat-label">Ordres filtrés</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="active-underlyings">0</div>
+                        <div class="stat-label">Actifs actifs</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="active-traders">0</div>
+                        <div class="stat-label">Traders actifs</div>
+                    </div>
+                </div>
+                
+                <!-- Order Book Visualization -->
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="fas fa-money-bill-wave me-2"></i>Order Book</h5>
+                        <div>
+                            <button class="btn btn-sm btn-outline-primary me-1" id="update-data">
+                                <i class="fas fa-sync-alt"></i> Actualiser
+                            </button>
+                            <button class="btn btn-sm btn-outline-success" id="export-data">
+                                <i class="fas fa-file-export"></i> Exporter CSV
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div id="order-book-view" class="order-book">
+                            <div class="order-book-side bids">
+                                <div class="text-center mb-2 fw-bold text-success">BIDS</div>
+                                <div id="bids-container"></div>
+                            </div>
+                            <div class="order-book-side asks">
+                                <div class="text-center mb-2 fw-bold text-danger">ASKS</div>
+                                <div id="asks-container"></div>
+                            </div>
+                        </div>
+                        
+                        <div id="chart-container" class="chart-container" style="display: none;">
+                            <canvas id="data-chart"></canvas>
+                        </div>
+                        
+                        <div id="table-container">
+                            <div class="table-responsive">
+                                <table class="table table-hover data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Timestamp</th>
+                                            <th>Actif</th>
+                                            <th>Stratégie</th>
+                                            <th>Bid</th>
+                                            <th>Ask</th>
+                                            <th>Prix Réf</th>
+                                            <th>Trader</th>
+                                            <th>Firm</th>
+                                            <th>Message</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="table-body">
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Données globales
+        let currentData = [];
+        let metadata = {};
+        let chart = null;
+        
+        // Charger les données initiales
+        $(document).ready(function() {
+            loadData();
+            
+            // Événements pour les filtres
+            $('#apply-filters').click(loadData);
+            $('#reset-filters').click(resetFilters);
+            $('#strategy-filter, #strategy-signature-filter, #sort-by, #sort-order').change(loadData);
+            $('#view-type').change(changeView);
+            $('#update-data').click(loadData);
+            $('#export-data').click(exportData);
+            
+            // Mise à jour des valeurs des sliders
+            $('#min-price-slider').on('input', function() {
+                $('#min-price-value').text($(this).val());
+            });
+            
+            $('#max-price-slider').on('input', function() {
+                $('#max-price-value').text($(this).val());
+            });
+        });
+        
+        // Charger les données via l'API
+        function loadData() {
+            const params = {
+                underlying: $('#underlying-filter').val(),
+                strategy: $('#strategy-filter').val(),
+                strategy_signature: $('#strategy-signature-filter').val(),
+                trader: $('#trader-filter').val(),
+                firm: $('#firm-filter').val(),
+                min_price: $('#min-price-slider').val(),
+                max_price: $('#max-price-slider').val(),
+                sort_by: $('#sort-by').val(),
+                sort_order: $('#sort-order').is(':checked') ? 'desc' : 'asc',
+                limit: 100
+            };
+            
+            // Construire la chaîne de requête
+            const queryString = Object.keys(params)
+                .filter(key => params[key] !== '' && params[key] !== null)
+                .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(params[key])}`)
+                .join('&');
+            
+            $.get(`/api/data?${queryString}`)
+                .done(function(response) {
+                    currentData = response.data;
+                    metadata = response.metadata;
+                    
+                    updateMetadata();
+                    updateFiltersOptions();
+                    renderView();
+                })
+                .fail(function(xhr, status, error) {
+                    console.error('Erreur de chargement des données:', error);
+                    alert('Erreur lors du chargement des données');
+                });
+        }
+        
+        // Mettre à jour les métadonnées
+        function updateMetadata() {
+            $('#total-orders').text(metadata.total_records);
+            $('#filtered-orders').text(metadata.filtered_records);
+            $('#active-underlyings').text(metadata.unique_underlyings.length);
+            $('#active-traders').text(metadata.unique_traders.length);
+        }
+        
+        // Mettre à jour les options des filtres
+        function updateFiltersOptions() {
+            // Mise à jour des options pour chaque filtre
+            updateFilterOptions('#underlying-filter', metadata.unique_underlyings);
+            updateFilterOptions('#strategy-filter', metadata.unique_strategies);
+            updateFilterOptions('#strategy-signature-filter', metadata.unique_strategy_signatures);
+            updateFilterOptions('#trader-filter', metadata.unique_traders);
+            updateFilterOptions('#firm-filter', metadata.unique_firms);
+            
+            // Mettre à jour les sliders
+            $('#min-price-slider').attr('max', Math.ceil(metadata.price_range.max));
+            $('#max-price-slider').attr('max', Math.ceil(metadata.price_range.max));
+        }
+        
+        function updateFilterOptions(selector, values) {
+            const $select = $(selector);
+            const currentValue = $select.val();
+            
+            $select.empty().append('<option value="">Tous</option>');
+            
+            values.forEach(value => {
+                if (value) {
+                    const $option = $('<option></option>').attr('value', value).text(value);
+                    $select.append($option);
+                }
+            });
+            
+            // Restaurer la valeur précédente si elle existe encore
+            if (values.includes(currentValue)) {
+                $select.val(currentValue);
+            }
+        }
+        
+        // Réinitialiser les filtres
+        function resetFilters() {
+            $('#underlying-filter').val('');
+            $('#strategy-filter').val('');
+            $('#strategy-signature-filter').val('');
+            $('#trader-filter').val('');
+            $('#firm-filter').val('');
+            $('#min-price-slider').val(0);
+            $('#max-price-slider').val(10000);
+            $('#sort-order').prop('checked', true);
+
+            $('#min-price-value').text('0');
+            $('#max-price-value').text('10000');
+
+            loadData();
+        }
+        
+        // Changer la vue (tableau, graphique, etc.)
+        function changeView() {
+            renderView();
+        }
+        
+        // Rendu de la vue selon le type sélectionné
+        function renderView() {
+            const viewType = $('#view-type').val();
+            
+            // Cacher tous les conteneurs
+            $('#table-container').hide();
+            $('#chart-container').hide();
+            $('#order-book-view').hide();
+            
+            switch(viewType) {
+                case 'table':
+                    $('#table-container').show();
+                    renderTable();
+                    break;
+                case 'chart':
+                    $('#chart-container').show();
+                    renderChart();
+                    break;
+                case 'orderbook':
+                    $('#order-book-view').show();
+                    renderOrderBook();
+                    break;
+                default:
+                    $('#table-container').show();
+                    renderTable();
+            }
+        }
+        
+        // Rendu du tableau
+        function renderTable() {
+            const $tbody = $('#table-body');
+            $tbody.empty();
+            
+            currentData.forEach(item => {
+                const row = `
+                    <tr>
+                        <td>${formatDate(item.timestamp)}</td>
+                        <td>${item.underlying_ticker || '-'}</td>
+                        <td>${item.strategy || '-'}</td>
+                        <td>${formatPrice(item.bid)}</td>
+                        <td>${formatPrice(item.ask)}</td>
+                        <td>${formatPrice(item.ref_price)}</td>
+                        <td>${item.trader_last_name || '-'}</td>
+                        <td>${item.trader_firm_name || '-'}</td>
+                        <td>${truncateText(item.raw_message, 50)}</td>
+                    </tr>
+                `;
+                $tbody.append(row);
+            });
+        }
+        
+        // Rendu du graphique
+        function renderChart() {
+            if (chart) {
+                chart.destroy();
+            }
+            
+            const ctx = document.getElementById('data-chart').getContext('2d');
+            
+            // Regrouper par date pour un graphique temporel simple
+            const groupedData = {};
+            currentData.forEach(item => {
+                const date = item.timestamp.split('T')[0];
+                if (!groupedData[date]) {
+                    groupedData[date] = { count: 0, avgPrice: 0 };
+                }
+                groupedData[date].count++;
+                if (item.ref_price) {
+                    groupedData[date].avgPrice += item.ref_price;
+                }
+            });
+            
+            // Calculer les moyennes
+            Object.keys(groupedData).forEach(date => {
+                if (currentData.filter(i => i.timestamp.split('T')[0] === date).length > 0) {
+                    const prices = currentData
+                        .filter(i => i.timestamp.split('T')[0] === date && i.ref_price)
+                        .map(i => i.ref_price);
+                    if (prices.length > 0) {
+                        groupedData[date].avgPrice = prices.reduce((a, b) => a + b, 0) / prices.length;
+                    } else {
+                        groupedData[date].avgPrice = 0;
+                    }
+                }
+            });
+            
+            const dates = Object.keys(groupedData);
+            const counts = dates.map(date => groupedData[date].count);
+            const avgPrices = dates.map(date => groupedData[date].avgPrice);
+            
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: 'Nombre d\'ordres',
+                        data: counts,
+                        borderColor: '#4361ee',
+                        backgroundColor: 'rgba(67, 97, 238, 0.1)',
+                        yAxisID: 'y'
+                    }, {
+                        label: 'Prix moyen',
+                        data: avgPrices,
+                        borderColor: '#4cc9f0',
+                        backgroundColor: 'rgba(76, 201, 240, 0.1)',
+                        yAxisID: 'y1'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            grid: {
+                                drawOnChartArea: false,
+                            },
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Rendu de l'order book
+        function renderOrderBook() {
+            // Pour simplifier, on prend les meilleurs bid/ask du jeu de données
+            const bids = currentData
+                .filter(item => item.bid)
+                .sort((a, b) => b.bid - a.bid)
+                .slice(0, 10);
+                
+            const asks = currentData
+                .filter(item => item.ask)
+                .sort((a, b) => a.ask - b.ask)
+                .slice(0, 10);
+            
+            const $bidsContainer = $('#bids-container');
+            const $asksContainer = $('#asks-container');
+            
+            $bidsContainer.empty();
+            $asksContainer.empty();
+            
+            bids.forEach(item => {
+                const bidElement = `
+                    <div class="order-level bid-level">
+                        <span class="me-2">${formatPrice(item.bid)}</span>
+                        <small>${item.underlying_ticker}</small>
+                    </div>
+                `;
+                $bidsContainer.append(bidElement);
+            });
+            
+            asks.forEach(item => {
+                const askElement = `
+                    <div class="order-level ask-level">
+                        <span class="me-2">${formatPrice(item.ask)}</span>
+                        <small>${item.underlying_ticker}</small>
+                    </div>
+                `;
+                $asksContainer.append(askElement);
+            });
+        }
+        
+        // Fonctions utilitaires
+        function formatDate(dateString) {
+            if (!dateString) return '-';
+            const date = new Date(dateString);
+            return date.toLocaleString('fr-FR');
+        }
+        
+        function formatPrice(price) {
+            if (price === null || price === undefined || isNaN(price)) return '-';
+            return price.toFixed(2);
+        }
+        
+        function truncateText(text, maxLength) {
+            if (!text) return '';
+            return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
+        }
+        
+        // Exporter les données
+        function exportData() {
+            // Générer un fichier CSV des données actuellement affichées
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "timestamp,underlying_ticker,strategy,bid,ask,ref_price,trader_last_name,trader_firm_name,raw_message\n";
+            
+            currentData.forEach(item => {
+                csvContent += `"${item.timestamp}","${item.underlying_ticker || ''}","${item.strategy || ''}",` +
+                             `"${item.bid || ''}","${item.ask || ''}","${item.ref_price || ''}",` +
+                             `"${item.trader_last_name || ''}","${item.trader_firm_name || ''}",` +
+                             `"${(item.raw_message || '').replace(/"/g, '""')}"\n`;
+            });
+            
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "orderbook_data.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+</body>
+</html>
